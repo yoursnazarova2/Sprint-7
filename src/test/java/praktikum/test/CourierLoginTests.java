@@ -19,10 +19,26 @@ public class CourierLoginTests {
     private final Gson gson = new Gson();
     private static final String BASE_URL = "https://qa-scooter.praktikum-services.ru";
     private static final String CREATE_COURIER = "/api/v1/courier";
+    private static final String LOGIN_COURIER = "/api/v1/courier/login";
+    private static final String DELETE_COURIER = "/api/v1/courier/{id}";
+    private Integer courierId;
 
     @BeforeAll
     public static void setup() {
         RestAssured.baseURI = BASE_URL;
+    }
+
+    @AfterEach
+    public void tearDown() {
+        if (courierId != null) {
+            given()
+                    .when()
+                    .delete(DELETE_COURIER, courierId)
+                    .then()
+                    .statusCode(anyOf(is(200), is(404)));
+
+            courierId = null;
+        }
     }
 
     @Step("Генерируем курьера со случайным логином")
@@ -77,10 +93,32 @@ public class CourierLoginTests {
                 .extract().response();
     }
 
+    @Step("Логинимся и сохраняем id курьера")
+    private void loginAndSaveCourierId(CourierModel courier) {
+        Response response = given()
+                .header("Content-type", "application/json")
+                .body(gson.toJson(courier))
+                .when()
+                .post(LOGIN_COURIER);
+
+        if (response.statusCode() == 200) {
+            courierId = response.then().extract().path("id");
+        }
+    }
+
+
+    @Step("Создаём курьера и сохраняем его id")
+    private CourierModel createCourierAndLogin() {
+        CourierModel courier = generateCourier();
+        createCourier(courier);
+        loginAndSaveCourierId(courier);
+        return courier;
+    }
+
     @Description("Курьер может авторизоваться при корректных логине и пароле")
     @Test
     public void courierLoginSuccess() {
-        CourierModel courier = createNewCourierInSystem();
+        CourierModel courier = createCourierAndLogin();
 
         CourierModel login = new CourierModel(courier.getLogin(), courier.getPassword(), courier.getFirstName());
 
@@ -92,7 +130,7 @@ public class CourierLoginTests {
     @Description("При успешном логине возвращается id курьера")
     @Test
     public void courierLoginReturnsId() {
-        CourierModel courier = createNewCourierInSystem();
+        CourierModel courier = createCourierAndLogin();
 
         CourierModel login = new CourierModel(courier.getLogin(), courier.getPassword(), courier.getFirstName());
 
@@ -106,7 +144,7 @@ public class CourierLoginTests {
     @Description("Если указать неверный пароль — сервер должен вернуть 404")
     @Test
     public void testWrongLoginOrPassword() {
-        CourierModel courier = createNewCourierInSystem();
+        CourierModel courier = createCourierAndLogin();
 
         CourierModel wrong = new CourierModel(courier.getLogin(), "WRONG", courier.getFirstName());
 
@@ -135,7 +173,7 @@ public class CourierLoginTests {
     @ParameterizedTest
     @ValueSource(strings = {"login", "password"})
     public void testMissingRequiredField(String missingField) {
-        CourierModel courier = createNewCourierInSystem();
+        CourierModel courier = createCourierAndLogin();
 
         CourierModel login = new CourierModel(
                 courier.getLogin(),
@@ -162,7 +200,7 @@ public class CourierLoginTests {
     @Description("Проверяем, что при успешной авторизации приходит id")
     @Test
     public void testLoginReturnsId() {
-        CourierModel courier = createNewCourierInSystem();
+        CourierModel courier = createCourierAndLogin();
 
         CourierModel login = new CourierModel(courier.getLogin(), courier.getPassword(), courier.getFirstName());
 

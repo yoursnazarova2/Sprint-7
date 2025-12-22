@@ -20,11 +20,41 @@ public class CourierCreationTests {
     private static final String BASE_URL = "https://qa-scooter.praktikum-services.ru";
     private static final String CREATE_COURIER = "/api/v1/courier";
 
+    private static final String LOGIN_COURIER = "/api/v1/courier/login";
+    private static final String DELETE_COURIER = "/api/v1/courier/{id}";
+
+    private Integer courierId;
+
     private final Gson gson = new Gson();
+
+    private void loginAndSaveCourierId(CourierModel courier) {
+        Response response = given()
+                .header("Content-type", "application/json")
+                .body(gson.toJson(courier))
+                .when()
+                .post(LOGIN_COURIER);
+
+        if (response.statusCode() == 200) {
+            courierId = response.then().extract().path("id");
+        }
+    }
 
     @BeforeAll
     public static void setup() {
         RestAssured.baseURI = BASE_URL;
+    }
+
+    @AfterEach
+    public void tearDown() {
+        if (courierId != null) {
+            given()
+                    .when()
+                    .delete(DELETE_COURIER, courierId)
+                    .then()
+                    .statusCode(anyOf(is(200), is(404)));
+
+            courierId = null;
+        }
     }
 
     @Step("Генерируем курьера со случайным логином")
@@ -56,6 +86,8 @@ public class CourierCreationTests {
                 .then()
                 .statusCode(201)
                 .body("ok", equalTo(true));
+
+        loginAndSaveCourierId(courier);
 
     }
 
@@ -121,6 +153,7 @@ public class CourierCreationTests {
                 .then()
                 .statusCode(201)
                 .body("ok", equalTo(true));
-    }
 
+        loginAndSaveCourierId(courier);
+    }
 }
